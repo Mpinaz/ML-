@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from sklearn import svm
+from Nerual_Net import Nerual_Net
 
 
 def Select_Dataset(Choice):
@@ -22,7 +23,7 @@ def Preprocessing(Data, s):
     mu = np.mean(Data)
 
     Data = (Data - mu) / s
-    print(np.mean(Data), np.std(Data))
+    # print(np.mean(Data), np.std(Data))
     return Data
 
 X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("Xor")
@@ -39,4 +40,4 @@ Y_val = Preprocessing(Y_val, std)
 X_test = Preprocessing(X_test, std)
 Y_test = Preprocessing(Y_test, std)
 
-
+model = Nerual_Net([2,10,2])
