@@ -40,4 +40,4 @@ Y_val = Preprocessing(Y_val, std)
 X_test = Preprocessing(X_test, std)
 Y_test = Preprocessing(Y_test, std)
 
-model = Nerual_Net([2,10,2])
+model = Nerual_Net([2,10,1])
