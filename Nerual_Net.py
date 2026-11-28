@@ -12,10 +12,10 @@ def dReLU(x):
     return x
 
 def Loss(pred, label):
-    return -1 * (label * np.log(pred + 1e-8) + (1 - label) * np.log(1-pred + 1e-8))  
+    return -1 * (label * np.log(pred + 1e-8) + (1 - label) * np.log(1 - pred + 1e-8))  
 
 def dLoss(pred, label):
-    return -1 * ((label / (pred + 1e-8)) + ((1 - label) / (1 - pred + 1e-8)))
+    return -1 * (label / (pred + 1e-8)) + ((1 - label) / (1 - pred + 1e-8))
 
 def Sigmoid(z):
     return 1 / (1 + np.exp(-1 * z))
@@ -32,8 +32,8 @@ class Nerual_Net():
         for i in range(1, self.D):
             # QUA1
 
-            self.weights.append(np.random.rand(layers[i],layers[i - 1]) * (2/layers[i]))
-            self.biases.append(np.random.rand(layers[i]))
+            self.weights.append(rng.standard_normal((layers[i], layers[i-1])) * np.sqrt(2 / layers[i-1]))
+            self.biases.append(rng.standard_normal((layers[i])))
 
             print(f"Creato Layer con {self.weights[-1].shape} Matrice di pesi e \n{self.biases[-1].shape} Biases")
         
@@ -46,28 +46,25 @@ class Nerual_Net():
         
         return Sigmoid(self.steps[-1])
 
-    def Backward(self, x, Pred, label, dLoss, learning_rate):
+    def Backward(self, x, Pred, label, learning_rate):
         dBiases, dWeights = [], []
-        delta = None
+        delta = dLoss(Pred, label) * Pred * (1 - Pred)
         
         
         # Da sistemare
-        for layer in range(len(self.weights), 0, -1):
-            delta = dLoss(Pred, label) if delta == None else self.weights[layer].T @ delta * dReLU(self.steps[layer - 1])
-
+        for layer in range(len(self.weights) - 1, -1, -1):
+            
+            a = x if layer == 0 else ReLU(self.steps[layer - 1])
             # Update Bias
             dBiases.append(delta)
             
             # Update Weight Matrix
-            a = ReLU(self.steps[layer - 1])[:,None]
-            dWeights.append(delta @ a)
-       
-        delta = self.weights[1].T @ delta * dReLU(x)
-        # Last Update Bias
-        dBiases.append(delta)
-        # Last Update Weight Matrix
-        a = ReLU(x)[:,None]
-        dWeights.append(delta @ a)   
+            dWeights.append(np.outer(delta, a)) 
+
+            if layer > 0:
+                delta = (self.weights[layer].T @ delta) * dReLU(self.steps[layer - 1])
+
+
         
         self.Update( dWeights[::-1], dBiases[::-1], learning_rate)
     
