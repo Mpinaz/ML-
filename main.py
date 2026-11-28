@@ -1,8 +1,21 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn import svm
-from Nerual_Net import Nerual_Net, Loss
 
+from Nerual_Net import Nerual_Net, Loss
+from Logistic import Logistic_Reg
+from sklearn import svm
+
+def Calculate_Precision(CM):
+    True_Prec  = CM[0][0] / (CM[0][0] + CM[1][0])
+    False_Prec = CM[1][1] / (CM[0][0] + CM[1][0])
+
+    return (True_Prec + False_Prec) / 2
+
+def Calculate_Recall(CM):
+    True_Rec  = CM[0][0] / (CM[0][0] + CM[0][1])
+    False_Rec = CM[1][1] / (CM[0][0] + CM[0][1])
+
+    return (True_Rec + False_Rec) / 2
 
 def Select_Dataset(Choice):
     path = "data/"
@@ -26,7 +39,22 @@ def Preprocessing(Data, s):
     # print(np.mean(Data), np.std(Data))
     return Data
 
-X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("xor") # Circles, Xor, Linear
+def Update_CM(CM, Pred, label):
+    
+    if (Pred >= 0.5 and label == 1):
+        CM[0][0] += 1
+    
+    elif (Pred < 0.5 and label == 0):
+        CM[1][1] += 1
+    
+    elif (Pred >= 0.5 and label == 0):
+        CM[1][0] += 1
+    
+    else:
+        CM[0][1] += 1
+    return CM
+
+X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("circles") # Circles, Xor, Linear
 
 std = np.std(X_train)
 
@@ -35,43 +63,87 @@ X_val = Preprocessing(X_val, std)
 X_test = Preprocessing(X_test, std)
 
 def Training(model, Epochs, lr):
+    
     Metrics = {
         "BCE Loss Train" : [],
-        "BCE Loss Val" : []
-    }
+        "Precision Train": [],
+        "Recall Train": [],
+
+        "BCE Loss Val" : [],
+        "Precision Val": [],
+        "Recall Val": []}
+    
     for epoch in range(Epochs):
         BCE_loss_Train, BCE_loss_Val  = 0, 0
+
+        # Training
+        Conf_Mat = [[0, 0], [0, 0]]
         for x, y in zip(X_train, Y_train):
             Pred = model.forward(x)
+            
+            Conf_Mat = Update_CM(Conf_Mat, Pred, y)
+            
             Train_Loss = Loss(Pred, y)
-            
-            
             BCE_loss_Train += Train_Loss
-            
             model.Backward(x, Pred, y, lr)
-
+        
+        Metrics["Precision Train"].append(Calculate_Precision(Conf_Mat))
+        Metrics["Recall Train"].append(Calculate_Recall(Conf_Mat))
+        
+        # Validation
+        Conf_Mat = [[0, 0], [0, 0]]
         for x, y in zip(X_val, Y_val):
-            Pred = model.forward(x)
-            Val_Loss = Loss(Pred, y)
             
+            Pred = model.forward(x)
+            Conf_Mat = Update_CM(Conf_Mat, Pred, y)
+
+            Val_Loss = Loss(Pred, y)
             BCE_loss_Val += Val_Loss
+
+        Metrics["Precision Val"].append(Calculate_Precision(Conf_Mat))
+        Metrics["Recall Val"].append(Calculate_Recall(Conf_Mat))
 
         Metrics["BCE Loss Train"].append(BCE_loss_Train / len(X_train))
         Metrics["BCE Loss Val"].append(BCE_loss_Val / len(X_val))
         
         if not ((epoch + 1) % (Epochs // 4)):
-            print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Metrics['BCE Loss Train'][-1]}\nBCE Val: {Metrics['BCE Loss Val'][-1]}\n")
+            print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Metrics['BCE Loss Train'][-1][0]:.4f}\nBCE Val: {Metrics['BCE Loss Val'][-1][0]:.4f}\n")
     
     return Metrics
 
 
 Epochs = 50
 lr = 1e-3
-model = Nerual_Net([2,10,1])
+# model = Nerual_Net([X_train[0].size, 10, 1])
+model = Logistic_Reg(X_train[0].size)
+
 metrics = Training(model, Epochs, lr)
 
-for label, elements in metrics.items():
-    plt.plot(elements, label = label)
+def Make_Plots(metrics):   
+    # Loss
+    plt.figure()
+    plt.plot(metrics["BCE Loss Train"], label = "Train")
+    plt.plot(metrics["BCE Loss Val"], label = "Validation")    
+    plt.title("Loss")
+    plt.xlabel("epochs")
+    plt.legend()
 
-plt.legend()
-plt.show()
+    # Precision
+    plt.figure()
+    plt.plot(metrics["Precision Train"], label = "Train")
+    plt.plot(metrics["Precision Val"], label = "Validation")    
+    plt.title("Precision")
+    plt.xlabel("epochs")
+    plt.legend()
+
+    # Recall
+    plt.figure()
+    plt.plot(metrics["Recall Train"], label = "Train")
+    plt.plot(metrics["Recall Val"], label = "Validation")    
+    plt.title("Recall")
+    plt.xlabel("epochs")
+    plt.legend()
+
+    plt.show()
+
+Make_Plots(metrics)
