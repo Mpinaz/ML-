@@ -54,7 +54,7 @@ def Update_CM(CM, Pred, label):
         CM[0][1] += 1
     return CM
 
-X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("circles") # Circles, Xor, Linear
+X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("xor") # Circles, Xor, Linear
 
 std = np.std(X_train)
 
@@ -115,9 +115,13 @@ def Training(model, Epochs, lr):
 Epochs = 50
 lr = 1e-3
 # model = Nerual_Net([X_train[0].size, 10, 1])
-model = Logistic_Reg(X_train[0].size)
+# model = Logistic_Reg(X_train[0].size)
 
-metrics = Training(model, Epochs, lr)
+model_svm = svm.SVC(kernel="linear")
+model_svm.fit(X_train, Y_train)
+# metrics = Training(model, Epochs, lr)
+print(model_svm.score(X_test, Y_test))
+
 
 def Make_Plots(metrics):   
     # Loss
@@ -146,4 +150,4 @@ def Make_Plots(metrics):
 
     plt.show()
 
-Make_Plots(metrics)
+# Make_Plots(metrics)
