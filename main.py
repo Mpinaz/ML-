@@ -1,9 +1,36 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-from Nerual_Net import Nerual_Net, Loss
+from Nerual_Net import Nerual_Net
 from Logistic import Logistic_Reg
 from sklearn import svm
+
+def Make_Plots(metrics):   
+    # Loss
+    plt.figure()
+    plt.plot(metrics["BCE Loss Train"], label = "Train")
+    plt.plot(metrics["BCE Loss Val"], label = "Validation")    
+    plt.title("Loss")
+    plt.xlabel("epochs")
+    plt.legend()
+
+    # Precision
+    plt.figure()
+    plt.plot(metrics["Precision Train"], label = "Train")
+    plt.plot(metrics["Precision Val"], label = "Validation")    
+    plt.title("Precision")
+    plt.xlabel("epochs")
+    plt.legend()
+
+    # Recall
+    plt.figure()
+    plt.plot(metrics["Recall Train"], label = "Train")
+    plt.plot(metrics["Recall Val"], label = "Validation")    
+    plt.title("Recall")
+    plt.xlabel("epochs")
+    plt.legend()
+
+    plt.show()
 
 def Calculate_Precision(CM):
     True_Prec  = CM[0][0] / (CM[0][0] + CM[1][0])
@@ -54,15 +81,16 @@ def Update_CM(CM, Pred, label):
         CM[0][1] += 1
     return CM
 
+def Loss(pred, label):
+    return -1 * (label * np.log(pred + 1e-8) + (1 - label)*np.log(1 - pred + 1e-8))
+
 X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("xor") # Circles, Xor, Linear
 
 std = np.std(X_train)
 
 X_train = Preprocessing(X_train, std)
-X_val = Preprocessing(X_val, std)
-X_test = Preprocessing(X_test, std)
 
-def Training(model, Epochs, lr):
+def Training(model, Epochs, Reg_Weight, lr):
     
     Metrics = {
         "BCE Loss Train" : [],
@@ -87,8 +115,9 @@ def Training(model, Epochs, lr):
             BCE_loss_Train += Train_Loss
             model.Backward(x, Pred, y, lr)
         
-        Metrics["Precision Train"].append(Calculate_Precision(Conf_Mat))
-        Metrics["Recall Train"].append(Calculate_Recall(Conf_Mat))
+        if not ((epoch + 1) % (10)):
+            Metrics["Precision Train"].append(Calculate_Precision(Conf_Mat))
+            Metrics["Recall Train"].append(Calculate_Recall(Conf_Mat))
         
         # Validation
         Conf_Mat = [[0, 0], [0, 0]]
@@ -99,55 +128,40 @@ def Training(model, Epochs, lr):
 
             Val_Loss = Loss(Pred, y)
             BCE_loss_Val += Val_Loss
+        
+        Regularization = 0
+        for W in model.weights:
+            W = np.sum(W**2)
+            Regularization += Reg_Weight * W
+        
+        if not ((epoch + 1) % (10)):
+            Metrics["Precision Val"].append(Calculate_Precision(Conf_Mat))
+            Metrics["Recall Val"].append(Calculate_Recall(Conf_Mat))
 
-        Metrics["Precision Val"].append(Calculate_Precision(Conf_Mat))
-        Metrics["Recall Val"].append(Calculate_Recall(Conf_Mat))
-
-        Metrics["BCE Loss Train"].append(BCE_loss_Train / len(X_train))
-        Metrics["BCE Loss Val"].append(BCE_loss_Val / len(X_val))
+            Metrics["BCE Loss Train"].append((BCE_loss_Train / len(X_train)) + Regularization)
+            Metrics["BCE Loss Val"].append((BCE_loss_Val / len(X_val)) + Regularization)
         
         if not ((epoch + 1) % (Epochs // 4)):
             print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Metrics['BCE Loss Train'][-1][0]:.4f}\nBCE Val: {Metrics['BCE Loss Val'][-1][0]:.4f}\n")
-    
+
+        
     return Metrics
 
 
-Epochs = 50
-lr = 1e-3
-# model = Nerual_Net([X_train[0].size, 10, 1])
-# model = Logistic_Reg(X_train[0].size)
+Epochs = 100
+lr = 5e-4
+Reg_Weight = 1e-3
 
-model_svm = svm.SVC(kernel="linear")
-model_svm.fit(X_train, Y_train)
-# metrics = Training(model, Epochs, lr)
-print(model_svm.score(X_test, Y_test))
-
-
-def Make_Plots(metrics):   
-    # Loss
-    plt.figure()
-    plt.plot(metrics["BCE Loss Train"], label = "Train")
-    plt.plot(metrics["BCE Loss Val"], label = "Validation")    
-    plt.title("Loss")
-    plt.xlabel("epochs")
-    plt.legend()
-
-    # Precision
-    plt.figure()
-    plt.plot(metrics["Precision Train"], label = "Train")
-    plt.plot(metrics["Precision Val"], label = "Validation")    
-    plt.title("Precision")
-    plt.xlabel("epochs")
-    plt.legend()
-
-    # Recall
-    plt.figure()
-    plt.plot(metrics["Recall Train"], label = "Train")
-    plt.plot(metrics["Recall Val"], label = "Validation")    
-    plt.title("Recall")
-    plt.xlabel("epochs")
-    plt.legend()
-
-    plt.show()
-
+# model = Nerual_Net([X_train[0].size, 10, 1], 39)
+# metrics = Training(model, Epochs, Reg_Weight, lr)
+# print(f"Model's precision: {metrics['Precision Val'][-1]}\nModel's Recall: {metrics['Recall Val'][-1]}")
 # Make_Plots(metrics)
+
+model = Logistic_Reg(X_train[0].size)
+metrics = Training(model, Epochs, Reg_Weight, lr)
+print(f"Model's precision: {metrics['Precision Val'][-1]}\nModel's Recall: {metrics['Recall Val'][-1]}")
+Make_Plots(metrics)
+
+# model_svm = svm.SVC(kernel="linear")
+# model_svm.fit(X_train, Y_train)
+# print(model_svm.score(X_test, Y_test))

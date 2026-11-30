@@ -1,5 +1,5 @@
 import numpy as np
-rng = np.random.default_rng(39)
+
 
 def ReLU(x):
     x = np.maximum(x, 0)
@@ -22,8 +22,8 @@ def Sigmoid(z):
 
 class Nerual_Net():
     
-    def __init__(self, layers):
-        
+    def __init__(self, layers, seed):
+        rng = np.random.default_rng(seed = seed)
         self.D = len(layers)
         
         self.weights = []
@@ -32,8 +32,8 @@ class Nerual_Net():
         for i in range(1, self.D):
             # QUA1
 
-            self.weights.append(rng.standard_normal((layers[i], layers[i-1])) * np.sqrt(2 / layers[i-1]))
-            self.biases.append(rng.standard_normal((layers[i])))
+            self.weights.append(rng.standard_normal((layers[i], layers[i-1])) * ((2 * i) / layers[i-1]))
+            self.biases.append(np.zeros((layers[i])))
 
             print(f"Creato Layer con {self.weights[-1].shape} Matrice di pesi e \n{self.biases[-1].shape} Biases")
         
