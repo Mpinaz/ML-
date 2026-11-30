@@ -33,14 +33,14 @@ def Make_Plots(metrics):
     plt.show()
 
 def Calculate_Precision(CM):
-    True_Prec  = CM[0][0] / (CM[0][0] + CM[1][0])
-    False_Prec = CM[1][1] / (CM[0][0] + CM[1][0])
+    True_Prec  = CM[0][0] / (CM[0][0] + CM[0][1])
+    False_Prec = CM[1][1] / (CM[1][1] + CM[0][1])
 
     return (True_Prec + False_Prec) / 2
 
 def Calculate_Recall(CM):
     True_Rec  = CM[0][0] / (CM[0][0] + CM[0][1])
-    False_Rec = CM[1][1] / (CM[0][0] + CM[0][1])
+    False_Rec = CM[1][1] / (CM[1][1] + CM[0][1])
 
     return (True_Rec + False_Rec) / 2
 
@@ -75,16 +75,16 @@ def Update_CM(CM, Pred, label):
         CM[1][1] += 1
     
     elif (Pred >= 0.5 and label == 0):
-        CM[1][0] += 1
+        CM[0][1] += 1
     
     else:
-        CM[0][1] += 1
+        CM[1][0] += 1
     return CM
 
 def Loss(pred, label):
     return -1 * (label * np.log(pred + 1e-8) + (1 - label)*np.log(1 - pred + 1e-8))
 
-X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("xor") # Circles, Xor, Linear
+X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("circles") # Circles, Xor, Linear
 
 std = np.std(X_train)
 
@@ -152,15 +152,43 @@ Epochs = 100
 lr = 5e-4
 Reg_Weight = 1e-3
 
-# model = Nerual_Net([X_train[0].size, 10, 1], 39)
-# metrics = Training(model, Epochs, Reg_Weight, lr)
-# print(f"Model's precision: {metrics['Precision Val'][-1]}\nModel's Recall: {metrics['Recall Val'][-1]}")
+model = Nerual_Net([X_train[0].size, 10, 1], 39)
+metrics = Training(model, Epochs, Reg_Weight, lr)
+print(f"Model's precision: {metrics['Precision Val'][-1]:.2f}\nModel's Recall: {metrics['Recall Val'][-1]:.2f}")
 # Make_Plots(metrics)
 
-model = Logistic_Reg(X_train[0].size)
-metrics = Training(model, Epochs, Reg_Weight, lr)
-print(f"Model's precision: {metrics['Precision Val'][-1]}\nModel's Recall: {metrics['Recall Val'][-1]}")
-Make_Plots(metrics)
+gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
+                     np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
+grid = np.c_[gx.ravel(), gy.ravel()]
+P = np.array([model.forward(pt).item() for pt in grid]).reshape(gx.shape)
+
+plt.contourf(gx, gy, P, levels=20, cmap="coolwarm", alpha=0.7)
+plt.contour(gx, gy, P, levels=[0.5], colors="k")   # decision boundary
+plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
+plt.colorbar(label="P(y=1)")
+plt.show()
+
+
+
+# model = Logistic_Reg(X_train[0].size)
+# metrics = Training(model, Epochs, Reg_Weight, lr)
+# print(f"Model's precision: {metrics['Precision Val'][-1]}\nModel's Recall: {metrics['Recall Val'][-1]}")
+# # Make_Plots(metrics)
+
+# X = np.asarray(X_test)                    # shape (n, dim)
+# z_data = X @ model.weights + model.bias   # logit di ogni campione
+
+# zs = np.linspace(z_data.min() - 1, z_data.max() + 1, 300)
+# def Sigmoid(x):
+#     return 1 / (1 + np.exp(-x))
+
+# plt.plot(zs, Sigmoid(zs), "k", label="sigmoide")
+# plt.scatter(z_data, Y_test, c=Y_test, cmap="coolwarm", edgecolor="k", label="dati")
+# plt.axhline(0.5, ls="--", c="gray")
+# plt.xlabel("z = w·x + b"); plt.ylabel("P(y=1)")
+# plt.legend(); plt.show()
+
+
 
 # model_svm = svm.SVC(kernel="linear")
 # model_svm.fit(X_train, Y_train)
