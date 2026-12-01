@@ -13,7 +13,14 @@ def Make_Plots(metrics):
     plt.title("Loss")
     plt.xlabel("epochs")
     plt.legend()
-
+    
+    # Regularizator
+    plt.figure()
+    plt.plot(metrics["Regularization"], label = "Reg")    
+    plt.title("Regularizer")
+    plt.xlabel("epochs")
+    plt.legend()
+    
     # Precision
     plt.figure()
     plt.plot(metrics["Precision Train"], label = "Train")
@@ -84,6 +91,16 @@ def Update_CM(CM, Pred, label):
 def Loss(pred, label):
     return -1 * (label * np.log(pred + 1e-8) + (1 - label)*np.log(1 - pred + 1e-8))
 
+def Scaling(Data, Type_of_Data):
+    tmp = np.array([])
+    if Type_of_Data.lower() == "xor":
+        tmp = Data[:,0] * Data[:,1]
+
+    if Type_of_Data.lower() == "xor":
+            tmp = Data[:,0]**2 + Data[:,1]**2
+    
+    return np.stack(Data, tmp)
+
 X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("circles") # Circles, Xor, Linear
 
 std = np.std(X_train)
@@ -96,10 +113,13 @@ def Training(model, Epochs, Reg_Weight, lr):
         "BCE Loss Train" : [],
         "Precision Train": [],
         "Recall Train": [],
-
+        "BCE Train": [],
+        
         "BCE Loss Val" : [],
         "Precision Val": [],
-        "Recall Val": []}
+        "Recall Val": [],
+        "BCE Val": [],
+        "Regularization": []}
     
     for epoch in range(Epochs):
         BCE_loss_Train, BCE_loss_Val  = 0, 0
@@ -132,7 +152,8 @@ def Training(model, Epochs, Reg_Weight, lr):
         Regularization = 0
         for W in model.weights:
             W = np.sum(W**2)
-            Regularization += Reg_Weight * W
+            Regularization += W
+        Reg_Weight = Reg_Weight * Reg_Weight
         
         if not ((epoch + 1) % (10)):
             Metrics["Precision Val"].append(Calculate_Precision(Conf_Mat))
@@ -140,7 +161,9 @@ def Training(model, Epochs, Reg_Weight, lr):
 
             Metrics["BCE Loss Train"].append((BCE_loss_Train / len(X_train)) + Regularization)
             Metrics["BCE Loss Val"].append((BCE_loss_Val / len(X_val)) + Regularization)
-        
+
+            Metrics["Regularization"].append(Regularization)
+
         if not ((epoch + 1) % (Epochs // 4)):
             print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Metrics['BCE Loss Train'][-1][0]:.4f}\nBCE Val: {Metrics['BCE Loss Val'][-1][0]:.4f}\n")
 
@@ -152,21 +175,21 @@ Epochs = 100
 lr = 5e-4
 Reg_Weight = 1e-3
 
-model = Nerual_Net([X_train[0].size, 10, 1], 39)
-metrics = Training(model, Epochs, Reg_Weight, lr)
-print(f"Model's precision: {metrics['Precision Val'][-1]:.2f}\nModel's Recall: {metrics['Recall Val'][-1]:.2f}")
-# Make_Plots(metrics)
+# model = Nerual_Net([X_train[0].size, 10, 1], 39)
+# metrics = Training(model, Epochs, Reg_Weight, lr)
+# print(f"Model's precision: {metrics['Precision Val'][-1]:.2f}\nModel's Recall: {metrics['Recall Val'][-1]:.2f}")
+# # Make_Plots(metrics)
 
-gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
-                     np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
-grid = np.c_[gx.ravel(), gy.ravel()]
-P = np.array([model.forward(pt).item() for pt in grid]).reshape(gx.shape)
+# gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
+#                      np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
+# grid = np.c_[gx.ravel(), gy.ravel()]
+# P = np.array([model.forward(pt).item() for pt in grid]).reshape(gx.shape)
 
-plt.contourf(gx, gy, P, levels=20, cmap="coolwarm", alpha=0.7)
-plt.contour(gx, gy, P, levels=[0.5], colors="k")   # decision boundary
-plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
-plt.colorbar(label="P(y=1)")
-plt.show()
+# plt.contourf(gx, gy, P, levels=20, cmap="coolwarm", alpha=0.7)
+# plt.contour(gx, gy, P, levels=[0.5], colors="k")   # decision boundary
+# plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
+# plt.colorbar(label="P(y=1)")
+# plt.show()
 
 
 
@@ -190,6 +213,6 @@ plt.show()
 
 
 
-# model_svm = svm.SVC(kernel="linear")
+# model_svm = svm.SVC(kernel="linear", C = 0.1)
 # model_svm.fit(X_train, Y_train)
 # print(model_svm.score(X_test, Y_test))
