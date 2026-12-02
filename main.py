@@ -89,7 +89,7 @@ def Update_CM(CM, Pred, label):
     return CM
 
 def Loss(pred, label):
-    return -1 * (label * np.log(pred + 1e-8) + (1 - label)*np.log(1 - pred + 1e-8))
+    return (-1/len(pred)) * np.sum(label * np.log(pred + 1e-8) + (1 - label)*np.log(1 - pred + 1e-8))
 
 def Scaling(Data, Type_of_Data):
     tmp = np.array([])
@@ -101,7 +101,7 @@ def Scaling(Data, Type_of_Data):
     
     return np.stack(Data, tmp)
 
-X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("circles") # Circles, Xor, Linear
+X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("linear") # Circles, Xor, Linear
 
 std = np.std(X_train)
 
@@ -126,28 +126,20 @@ def Training(model, Epochs, Reg_Weight, lr):
 
         # Training
         Conf_Mat = [[0, 0], [0, 0]]
-        for x, y in zip(X_train, Y_train):
-            Pred = model.forward(x)
-            
-            Conf_Mat = Update_CM(Conf_Mat, Pred, y)
-            
-            Train_Loss = Loss(Pred, y)
-            BCE_loss_Train += Train_Loss
-            model.Backward(x, Pred, y, lr)
         
-        if not ((epoch + 1) % (10)):
-            Metrics["Precision Train"].append(Calculate_Precision(Conf_Mat))
-            Metrics["Recall Train"].append(Calculate_Recall(Conf_Mat))
+        Train_Pred = model.forward(X_train)
+        Train_Loss = Loss(Train_Pred, Y_train)
+        model.Backward(X_train, Train_Pred, Y_train[:,None], lr)
         
-        # Validation
-        Conf_Mat = [[0, 0], [0, 0]]
-        for x, y in zip(X_val, Y_val):
-            
-            Pred = model.forward(x)
-            Conf_Mat = Update_CM(Conf_Mat, Pred, y)
+        # Da Updatare
+        # CM_Train = Update_CM(Train_Pred, Y_train)
 
-            Val_Loss = Loss(Pred, y)
-            BCE_loss_Val += Val_Loss
+        # Validation
+        Val_Pred = model.forward(X_val)
+        Val_Loss = Loss(Val_Pred, Y_val)
+        
+        # CM_Val = Update_CM(Val_Pred, Y_val)
+        
         
         Regularization = 0
         for W in model.weights:
@@ -156,8 +148,8 @@ def Training(model, Epochs, Reg_Weight, lr):
         Reg_Weight = Reg_Weight * Reg_Weight
         
         if not ((epoch + 1) % (10)):
-            Metrics["Precision Val"].append(Calculate_Precision(Conf_Mat))
-            Metrics["Recall Val"].append(Calculate_Recall(Conf_Mat))
+            # Metrics["Precision Val"].append(Calculate_Precision(Conf_Mat))
+            # Metrics["Recall Val"].append(Calculate_Recall(Conf_Mat))
 
             Metrics["BCE Loss Train"].append((BCE_loss_Train / len(X_train)) + Regularization)
             Metrics["BCE Loss Val"].append((BCE_loss_Val / len(X_val)) + Regularization)
@@ -165,31 +157,32 @@ def Training(model, Epochs, Reg_Weight, lr):
             Metrics["Regularization"].append(Regularization)
 
         if not ((epoch + 1) % (Epochs // 4)):
-            print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Metrics['BCE Loss Train'][-1][0]:.4f}\nBCE Val: {Metrics['BCE Loss Val'][-1][0]:.4f}\n")
+            print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Metrics['BCE Loss Train'][-1]:.4f}\nBCE Val: {Metrics['BCE Loss Val'][-1]:.4f}\n")
 
         
     return Metrics
 
 
-Epochs = 100
-lr = 5e-4
+Epochs = 500
+lr = 1e-3
 Reg_Weight = 1e-3
 
-# model = Nerual_Net([X_train[0].size, 10, 1], 39)
-# metrics = Training(model, Epochs, Reg_Weight, lr)
+model = Nerual_Net([X_train[0].size, 16, 1], 39)
+metrics = Training(model, Epochs, Reg_Weight, lr)
 # print(f"Model's precision: {metrics['Precision Val'][-1]:.2f}\nModel's Recall: {metrics['Recall Val'][-1]:.2f}")
 # # Make_Plots(metrics)
 
-# gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
-#                      np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
-# grid = np.c_[gx.ravel(), gy.ravel()]
-# P = np.array([model.forward(pt).item() for pt in grid]).reshape(gx.shape)
+gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
+                     np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
+grid = np.c_[gx.ravel(), gy.ravel()]          # (22500, 2)
 
-# plt.contourf(gx, gy, P, levels=20, cmap="coolwarm", alpha=0.7)
-# plt.contour(gx, gy, P, levels=[0.5], colors="k")   # decision boundary
-# plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
-# plt.colorbar(label="P(y=1)")
-# plt.show()
+P = model.forward(grid).reshape(gx.shape)     # (22500,) -> (150, 150)
+
+plt.contourf(gx, gy, P, levels=20, cmap="coolwarm", alpha=0.7)
+plt.contour(gx, gy, P, levels=[0.5], colors="k")   # decision boundary
+plt.scatter(X_test[:,0], X_test[:,1], c=Y_test.ravel(), cmap="coolwarm", edgecolor="k")
+plt.colorbar(label="P(y=1)")
+plt.show()
 
 
 

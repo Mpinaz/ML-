@@ -11,7 +11,7 @@ def dLoss(pred, label):
 
 class Logistic_Reg():
     def __init__(self, dim):
-        self.weights = np.random.rand(dim)
+        self.weights = np.zeros(dim)
         self.bias = np.random.rand(1)
 
     def forward(self, x):
