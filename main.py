@@ -103,15 +103,10 @@ def Scaling(Data, Type_of_Data):
     if Type_of_Data.lower() == "xor":
         tmp = Data[:,0] * Data[:,1]
 
-    if Type_of_Data.lower() == "xor":
+    if Type_of_Data.lower() == "circles":
             tmp = Data[:,0]**2 + Data[:,1]**2
     
     return np.stack(Data, tmp)
-
-X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset("linear") # Circles, Xor, Linear
-std = np.std(X_train)
-
-X_train = Preprocessing(X_train, std)
 
 def Training(model, Epochs, Reg_Weight, lr):
     
@@ -178,6 +173,17 @@ def Evaluation(model, X, Y):
 
     return f"Accuracy: {Accuracy:.2f}\nPrecision: {Precision:.2f}\nRecall: {Recall:.2f}\nLoss: {BCE:.3f}"
 
+
+
+
+
+
+Type_of_Dataset = "Xor" # Circles, Xor, Linear
+X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset(Type_of_Dataset) 
+
+std = np.std(X_train)
+X_train = Preprocessing(X_train, std)
+
 Epochs = 1000
 
 # Neural Net
@@ -215,6 +221,10 @@ Epochs = 1000
 # plt.show()
 
 
+
+
+
+
 # Logistic Regression
 # Reg_Weight = [0, 1e-2, 1e-3]
 # lr = 0.05
@@ -222,28 +232,51 @@ Epochs = 1000
 # for l in Reg_Weight:
 #     model = Logistic_Reg(X_train[0].size)
 #     metrics = Training(model, Epochs, l, lr)
-#     # Make_Plots(metrics)
+    # Saves_LR[l] = [model, metrics]   
+    # Make_Plots(metrics)
 
-# X = np.asarray(X_test)                                   
-# y = np.asarray(Y_test).reshape(-1)                       
-# w = np.asarray(model.weights).reshape(-1)                
-# b = float(np.asarray(model.bias).reshape(-1)[0])         
-
-# z_data = X @ w + b                                       
+# z_data = X_test @ model.weights.reshape(-1) + model.bias).reshape(-1)[0]                                      
 # zs = np.linspace(z_data.min() - 1, z_data.max() + 1, 300)
 
 # def Sigmoid(z):
 #     return 1 / (1 + np.exp(-np.clip(z, -500, 500)))
 
-# plt.plot(zs, Sigmoid(zs), "k", label="sigmoide")
-# plt.scatter(z_data, y, c=y, cmap="coolwarm", edgecolor="k", label="dati")
-# plt.axhline(0.5, ls="--", c="gray")
-# plt.axvline(0, ls=":", c="gray")                         # decision boundary: z = 0
-# plt.xlabel("z = w·x + b"); plt.ylabel("P(y=1)")
-# plt.legend(); plt.show()
+# y = np.asarray(Y_test).reshape(-1)
+# plt.plot(zs, Sigmoid(zs), "k")
+# plt.scatter(z_data, y, c=y, cmap="coolwarm", edgecolor="k")
+# plt.legend()
+# plt.show()
 
 
 
-# model_svm = svm.SVC(kernel="linear", C = 0.1)
-# model_svm.fit(X_train, Y_train)
-# print(model_svm.score(X_test, Y_test))
+
+# Support Vector Machine
+C_values = [0.1, 1, 10]
+for c in C_values:
+    model_svm = svm.SVC(kernel="linear", C = c)
+    model_svm.fit(X_train, Y_train)
+    print(model_svm.score(X_test, Y_test))
+
+X = X_test
+Y = Y_test
+w = model_svm.coef_[0]
+b = model_svm.intercept_[0]
+
+x_min, x_max = X_test[:, 0].min() - 1, X_test[:, 0].max() + 1
+y_min, y_max = X_test[:, 1].min() - 1, X_test[:, 1].max() + 1
+x1 = np.linspace(x_min, x_max, 200)
+
+boundary  = (-b     - w[0] * x1) / w[1]
+margin_up = ( 1 - b - w[0] * x1) / w[1]
+margin_dn = (-1 - b - w[0] * x1) / w[1]
+
+plt.figure(figsize=(7, 5))
+plt.scatter(X_test[:, 0], X_test[:, 1], cmap = "coolwarm",c=Y_test, alpha=0.7)
+plt.plot(x1, boundary, "k-", label="decision boundary")
+plt.plot(x1, margin_up, "k--", lw=1, label="margini")
+plt.plot(x1, margin_dn, "k--", lw=1)
+
+plt.xlim(x_min, x_max)
+plt.ylim(y_min, y_max)
+plt.legend()
+plt.show()
