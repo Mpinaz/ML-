@@ -8,13 +8,10 @@ def dReLU(x):
     return (x > 0).astype(float)
 
 def Loss(pred, label):
-    return (-1/len(pred)) * np.sum(label * np.log(pred + 1e-8) + (1 - label) * np.log(1 - pred + 1e-8))  
-
-def dLoss(pred, label):
-    return (-1/len(pred)) * (-1 * label / (pred + 1e-8)) + ((1 - label) / (1 - pred + 1e-8))
+    return (-1/len(pred)) * np.sum(label * np.log(pred + 1e-3) + (1 - label) * np.log(1 - pred + 1e-3))  
 
 def Sigmoid(z):
-    return 1 / (1 + np.exp(-1 * z))
+    return 1 / (1 + np.exp(-np.clip(z, -500, 500)))
 
 class Nerual_Net():
     
@@ -42,20 +39,21 @@ class Nerual_Net():
         
         return Sigmoid(self.steps[-1])
 
-    def Backward(self, X, Preds, Labels, lr):    
+    def Backward(self, X, Preds, Labels, lr, Reg_Weight):    
         dBiases, dWeights = [], []
-        N = X.shape[0]
-        delta = ((Preds - Labels) / N).T
-
+        delta = ((Preds - Labels) / len(Preds)).T
+        
         for layer in range(len(self.weights) - 1, -1, -1):
             a = X if layer == 0 else ReLU(self.steps[layer - 1]) 
 
             dBiases.append(delta.sum(axis=1)[:,None])
-            dWeights.append(delta @ a)   
+            
+            dWeights.append((delta @ a) + (2 * Reg_Weight * self.weights[layer]))   
 
             if layer > 0:
+                # print(self.weights[layer].shape, delta.shape, dReLU(self.steps[layer - 1]).shape)
                 delta = (self.weights[layer].T @ delta) * dReLU(self.steps[layer - 1]).T
-
+        
         self.Update(dWeights[::-1], dBiases[::-1], lr)
     
     
