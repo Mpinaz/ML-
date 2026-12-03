@@ -78,9 +78,8 @@ def Select_Dataset(Choice):
         
 def Preprocessing(Data, s):
     mu = np.mean(Data)
-
     Data = (Data - mu) / s
-    # print(np.mean(Data), np.std(Data))
+    print(f"Media e Deviazione Standard del dataset di Training dopo Normalizzazione: \n{np.mean(Data):.2e}\n{np.std(Data)}")
     return Data
 
 def Confusion_Matrix(Pred, label):
@@ -108,7 +107,7 @@ def Scaling(Data, Type_of_Data):
     
     return np.stack(Data, tmp)
 
-def Training(model, Epochs, Reg_Weight, lr):
+def Training(model, Epochs, X_train, Y_train, X_Val, Y_Val, Reg_Weight, lr):
     
     Metrics = {
         "BCE Loss Train" : [],
@@ -134,10 +133,10 @@ def Training(model, Epochs, Reg_Weight, lr):
         Train_Accuracy = Calculate_Accuracy(CM_Train)
 
         # Validation
-        Val_Pred = model.forward(X_val.T)
+        Val_Pred = model.forward(X_Val.T)
 
-        Val_Loss = Loss(Val_Pred, Y_val)
-        CM_Val = Confusion_Matrix(Val_Pred, Y_val)
+        Val_Loss = Loss(Val_Pred, Y_Val)
+        CM_Val = Confusion_Matrix(Val_Pred, Y_Val)
         Val_Accuracy = Calculate_Accuracy(CM_Val)
         
         Regularization = 0
@@ -158,9 +157,8 @@ def Training(model, Epochs, Reg_Weight, lr):
             
             Metrics["Regularization"].append(Regularization)
 
-        if not ((epoch + 1) % (Epochs // 4)):
-            print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Train_Loss:.2e} |Acc Train: {Train_Accuracy:.2f}\nBCE Val: {Val_Loss:.2e} |Acc Val: {Val_Accuracy:.2f}\n")
-        
+        # if not ((epoch + 1) % (Epochs // 4)):
+        #     print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Train_Loss:.2e} |Acc Train: {Train_Accuracy:.2f}\nBCE Val: {Val_Loss:.2e} |Acc Val: {Val_Accuracy:.2f}\n")
     return Metrics
 
 def Evaluation(model, X, Y):
@@ -171,11 +169,7 @@ def Evaluation(model, X, Y):
     Recall = Calculate_Recall(CM)
     Accuracy = Calculate_Accuracy(CM)
 
-    return f"Accuracy: {Accuracy:.2f}\nPrecision: {Precision:.2f}\nRecall: {Recall:.2f}\nLoss: {BCE:.3f}"
-
-
-
-
+    return f"Accuracy: {Accuracy:.2f}\nPrecision: {Precision:.2f}\nRecall: {Recall:.2f}\nLoss: {BCE:.2e}", Accuracy
 
 
 Type_of_Dataset = "Xor" # Circles, Xor, Linear
@@ -187,96 +181,93 @@ X_train = Preprocessing(X_train, std)
 Epochs = 1000
 
 # Neural Net
-# Hidden_Layers = [2,16]
-# Reg_Weight = [0, 1e-3]
-# lr = 0.1
-# Seeds = [0,1,2]
-# Saves_NN = {}
+Hidden_Layers = [2,16]
+Reg_Weight = [0, 1e-3]
+lr = 0.1
+Seeds = [0,1,2]
+Saves_NN, Hyperpar_NN= [], []
+i = 0
 
-# for h in Hidden_Layers:
-#     for l in Reg_Weight:
-#         for s in Seeds:
-#             model = Nerual_Net([X_train[0].size, h, 1], s)
-#             metrics = Training(model, Epochs, l, lr)
-#             Saves_NN[f"h: {h},l: {l}, s: {s}"] = [model, metrics]
+for h in Hidden_Layers:
+    for l in Reg_Weight:
+        for s in Seeds:
+            model = Nerual_Net([X_train[0].size, h, 1], s)
+            metrics = Training(model, Epochs, X_train, Y_train, X_val, Y_val, l, lr)
+            _, Acc = Evaluation(model, X_test, Y_test)
+            Saves_NN.append([model, metrics, Acc, i])
+            Hyperpar_NN.append((h,l,s))
+            i += 1
 
-
-# for label, [m, h] in list(Saves_NN.items()):
-#     print(Evaluation(m, X_test, Y_test),"\n")
-#     plt.plot(h["Accuracy Val"], label = label)
-# plt.legend()
-# plt.show()
+model_NN, metrics, Acc, idx = sorted(Saves_NN, key=lambda x: x[-1], reverse=True)[0]
+Results, _ = Evaluation(model_NN, X_test, Y_test)
+h,l,s = Hyperpar_NN[idx] 
+print(f"Hidden Layers: {h}\nLambda: {l}\nSeed: {s}\n",Results)
 # Make_Plots(metrics)
 
-# gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
-#                      np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
-# grid = np.c_[gx.ravel(), gy.ravel()]          # (22500, 2)
+gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
+                     np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
+grid = np.c_[gx.ravel(), gy.ravel()].T
 
-# P = model.forward(grid).reshape(gx.shape)     # (22500,) -> (150, 150)
-# plt.figure()
-# plt.contourf(gx, gy, P, levels=20, cmap="coolwarm", alpha=0.7)
-# plt.contour(gx, gy, P, levels=[0.5], colors="k")   # decision boundary
-# plt.scatter(X_test[:,0], X_test[:,1], c=Y_test.ravel(), cmap="coolwarm", edgecolor="k")
-# plt.colorbar(label="P(y=1)")
-# plt.show()
-
-
-
+P = model_NN.forward(grid).reshape(gx.shape)
+plt.figure()
+plt.contourf(gx, gy, P, levels=20, cmap="coolwarm", alpha=0.7)
+plt.contour(gx, gy, P, levels=[0.5], colors="k")   
+plt.scatter(X_test[:,0], X_test[:,1], c=Y_test.ravel(), cmap="coolwarm", edgecolor="k")
+plt.show()
 
 
 
 # Logistic Regression
-# Reg_Weight = [0, 1e-2, 1e-3]
-# lr = 0.05
-# Saves_LR = {}
-# for l in Reg_Weight:
-#     model = Logistic_Reg(X_train[0].size)
-#     metrics = Training(model, Epochs, l, lr)
-    # Saves_LR[l] = [model, metrics]   
-    # Make_Plots(metrics)
+Reg_Weight = [0, 1e-2, 1e-3]
+lr = 0.05
+Saves_LR = []
+for i, l in enumerate(Reg_Weight):
+    model = Logistic_Reg(X_train[0].size)
+    metrics = Training(model, Epochs, X_train, Y_train, X_val, Y_val, l, lr)
+    _, Acc = Evaluation(model, X_test, Y_test)
+    Saves_LR.append((model, metrics, Acc, i))
 
-# z_data = X_test @ model.weights.reshape(-1) + model.bias).reshape(-1)[0]                                      
-# zs = np.linspace(z_data.min() - 1, z_data.max() + 1, 300)
 
-# def Sigmoid(z):
-#     return 1 / (1 + np.exp(-np.clip(z, -500, 500)))
+model_LR, metrics, Acc, idx = sorted(Saves_LR, key=lambda x: x[-1], reverse=True)[0]
+Results, _ = Evaluation(model_LR, X_test, Y_test)
+C = Reg_Weight[idx]
+print(f"Regularization Weight: {C}\n",Results)
+# Make_Plots(metrics)
 
-# y = np.asarray(Y_test).reshape(-1)
-# plt.plot(zs, Sigmoid(zs), "k")
-# plt.scatter(z_data, y, c=y, cmap="coolwarm", edgecolor="k")
-# plt.legend()
-# plt.show()
+z_data = model_LR.forward(X_test.T)                                      
+zs = np.linspace(z_data.min() - 1, z_data.max() + 1, 300)
+
+def Sigmoid(z):
+    return 1 / (1 + np.exp(-np.clip(z, -500, 500)))
+
+y = np.asarray(Y_test).reshape(-1)
+plt.plot(zs, Sigmoid(zs), "k")
+plt.scatter(z_data, y, c=y, cmap="coolwarm", edgecolor="k")
+plt.show()
 
 
 
 
 # Support Vector Machine
 C_values = [0.1, 1, 10]
-for c in C_values:
-    model_svm = svm.SVC(kernel="linear", C = c)
-    model_svm.fit(X_train, Y_train)
-    print(model_svm.score(X_test, Y_test))
+SVM_Saves = []
+for i, c in enumerate(C_values):
+    model = svm.SVC(kernel="linear", C = c)
+    model.fit(X_train, Y_train)
+    SVM_Saves.append((model, model.score(X_test, Y_test), i))
 
-X = X_test
-Y = Y_test
-w = model_svm.coef_[0]
-b = model_svm.intercept_[0]
+model_SVM, Acc, idx = sorted(SVM_Saves, key=lambda x: x[1], reverse=True)[0]
+w = model_SVM.coef_[0]
+b = model_SVM.intercept_[0]
 
 x_min, x_max = X_test[:, 0].min() - 1, X_test[:, 0].max() + 1
 y_min, y_max = X_test[:, 1].min() - 1, X_test[:, 1].max() + 1
 x1 = np.linspace(x_min, x_max, 200)
 
 boundary  = (-b     - w[0] * x1) / w[1]
-margin_up = ( 1 - b - w[0] * x1) / w[1]
-margin_dn = (-1 - b - w[0] * x1) / w[1]
 
 plt.figure(figsize=(7, 5))
 plt.scatter(X_test[:, 0], X_test[:, 1], cmap = "coolwarm",c=Y_test, alpha=0.7)
 plt.plot(x1, boundary, "k-", label="decision boundary")
-plt.plot(x1, margin_up, "k--", lw=1, label="margini")
-plt.plot(x1, margin_dn, "k--", lw=1)
-
-plt.xlim(x_min, x_max)
-plt.ylim(y_min, y_max)
 plt.legend()
 plt.show()

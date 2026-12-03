@@ -1,6 +1,5 @@
 import numpy as np
 
-
 def ReLU(x):
     return np.maximum(x, 0)
 
@@ -24,16 +23,14 @@ class Nerual_Net():
 
             self.weights.append(rng.standard_normal((layers[i], layers[i-1])) * ((2 / i) / layers[i-1]))
             self.biases.append(np.zeros((layers[i], 1)))
-
-            print(f"Creato Layer con {self.weights[-1].shape} Matrice di pesi e \n{self.biases[-1].shape} Biases")
         
     
     def forward(self, X):
         self.steps = []
         for layer in range(len(self.weights)):
-            self.steps.append((self.weights[layer] @ X + self.biases[layer]).T)
-            X = ReLU(self.steps[-1])
-        
+            self.steps.append(((self.weights[layer] @ X) + self.biases[layer]).T)
+            X = ReLU(self.steps[-1]).T
+
         return Sigmoid(self.steps[-1])
 
     def Backward(self, X, Preds, Labels, lr, Reg_Weight):    
