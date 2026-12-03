@@ -5,10 +5,7 @@ def ReLU(x):
     return np.maximum(x, 0)
 
 def dReLU(x):
-    return (x > 0).astype(float)
-
-def Loss(pred, label):
-    return (-1/len(pred)) * np.sum(label * np.log(pred + 1e-3) + (1 - label) * np.log(1 - pred + 1e-3))  
+    return (x > 0).astype(float)  
 
 def Sigmoid(z):
     return 1 / (1 + np.exp(-np.clip(z, -500, 500)))
@@ -34,7 +31,7 @@ class Nerual_Net():
     def forward(self, X):
         self.steps = []
         for layer in range(len(self.weights)):
-            self.steps.append((self.weights[layer] @ X.T + self.biases[layer]).T)
+            self.steps.append((self.weights[layer] @ X + self.biases[layer]).T)
             X = ReLU(self.steps[-1])
         
         return Sigmoid(self.steps[-1])
