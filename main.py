@@ -46,6 +46,18 @@ def Make_Plots(metrics):
 
     plt.show()
 
+def Plot_of_test(model):
+    gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
+                         np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
+    grid = np.c_[gx.ravel(), gy.ravel()].T
+
+    P = model.forward(grid).reshape(gx.shape)
+    plt.figure()
+    plt.contourf(gx, gy, P, levels=[0, 0.5, 1], cmap="coolwarm", alpha=0.7)
+    plt.contour(gx, gy, P, levels=[0.5], colors="k")
+    plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
+    plt.show()
+
 def Calculate_Accuracy(CM):
     return (CM[0][0] + CM[1][1]) / (CM[0][0] + CM[0][1] + CM[1][0] + CM[1][1])
 
@@ -57,7 +69,7 @@ def Calculate_Precision(CM):
 
 def Calculate_Recall(CM):
     True_Rec  = CM[0][0] / (CM[0][0] + CM[1][0])
-    False_Rec = CM[1][1] / (CM[1][1] + CM[1][0])
+    False_Rec = CM[1][1] / (CM[1][1] + CM[1][0] + 1e-8)
 
     return (True_Rec + False_Rec) / 2
 
@@ -74,8 +86,23 @@ def Select_Dataset(Choice):
             raise ValueError("La scelta è tra Circles - Linear - Xor")
     
     with np.load(path, allow_pickle=False) as data: 
-        return data["X_train"], data["y_train"], data["X_val"], data["y_val"], data["X_test"], data["y_test"]
-        
+        X_train = data["X_train"]
+        Y_train = data["y_train"]
+        X_val = data["X_val"]
+        Y_val = data["y_val"]
+        X_test = data["X_test"]
+        Y_test = data["y_test"]
+    
+    if (set(Y_train) == set(Y_val) == set(Y_test)):
+        print(f"I set di Label sono valori {set(Y_test)}")
+    else: raise ValueError("Le label non sono Uguali per tutti gli insiemi di labels")
+
+    if not (np.isnan(X_train).any() or np.isnan(X_val).any() or np.isnan(X_test).any()):
+        print("Non ci sono valori nulli negli input")
+    else: raise ValueError("Alcuni set di Input hanno valori Nulli")
+    
+    return X_train, Y_train, X_val, Y_val, X_test, Y_test
+
 def Preprocessing(Data, s):
     mu = np.mean(Data)
     Data = (Data - mu) / s
@@ -203,17 +230,7 @@ Results, _ = Evaluation(model_NN, X_test, Y_test)
 h,l,s = Hyperpar_NN[idx] 
 print(f"Hidden Layers: {h}\nLambda: {l}\nSeed: {s}\n",Results)
 # Make_Plots(metrics)
-
-gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
-                     np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
-grid = np.c_[gx.ravel(), gy.ravel()].T
-
-P = model_NN.forward(grid).reshape(gx.shape)
-plt.figure()
-plt.contourf(gx, gy, P, levels=20, cmap="coolwarm", alpha=0.7)
-plt.contour(gx, gy, P, levels=[0.5], colors="k")   
-plt.scatter(X_test[:,0], X_test[:,1], c=Y_test.ravel(), cmap="coolwarm", edgecolor="k")
-plt.show()
+Plot_of_test(model_NN)
 
 
 
@@ -233,41 +250,30 @@ Results, _ = Evaluation(model_LR, X_test, Y_test)
 C = Reg_Weight[idx]
 print(f"Regularization Weight: {C}\n",Results)
 # Make_Plots(metrics)
-
-z_data = model_LR.forward(X_test.T)                                      
-zs = np.linspace(z_data.min() - 1, z_data.max() + 1, 300)
-
-def Sigmoid(z):
-    return 1 / (1 + np.exp(-np.clip(z, -500, 500)))
-
-y = np.asarray(Y_test).reshape(-1)
-plt.plot(zs, Sigmoid(zs), "k")
-plt.scatter(z_data, y, c=y, cmap="coolwarm", edgecolor="k")
-plt.show()
+Plot_of_test(model_LR)
 
 
 
 
 # Support Vector Machine
-C_values = [0.1, 1, 10]
-SVM_Saves = []
-for i, c in enumerate(C_values):
-    model = svm.SVC(kernel="linear", C = c)
-    model.fit(X_train, Y_train)
-    SVM_Saves.append((model, model.score(X_test, Y_test), i))
+# C_values = [0.1, 1, 10]
+# SVM_Saves = []
+# for i, c in enumerate(C_values):
+#     model = svm.SVC(kernel="linear", C = c)
+#     model.fit(X_train, Y_train)
+#     SVM_Saves.append((model, model.score(X_test, Y_test), i))
 
-model_SVM, Acc, idx = sorted(SVM_Saves, key=lambda x: x[1], reverse=True)[0]
-w = model_SVM.coef_[0]
-b = model_SVM.intercept_[0]
+# model_SVM, Acc, idx = sorted(SVM_Saves, key=lambda x: x[1], reverse=True)[0]
+# w = model_SVM.coef_[0]
+# b = model_SVM.intercept_[0]
 
-x_min, x_max = X_test[:, 0].min() - 1, X_test[:, 0].max() + 1
-y_min, y_max = X_test[:, 1].min() - 1, X_test[:, 1].max() + 1
-x1 = np.linspace(x_min, x_max, 200)
+# x_min, x_max = X_test[:, 0].min() - 1, X_test[:, 0].max() + 1
+# y_min, y_max = X_test[:, 1].min() - 1, X_test[:, 1].max() + 1
+# x1 = np.linspace(x_min, x_max, 200)
 
-boundary  = (-b     - w[0] * x1) / w[1]
+# boundary  = (-b - w[0] * x1) / w[1]
 
-plt.figure(figsize=(7, 5))
-plt.scatter(X_test[:, 0], X_test[:, 1], cmap = "coolwarm",c=Y_test, alpha=0.7)
-plt.plot(x1, boundary, "k-", label="decision boundary")
-plt.legend()
-plt.show()
+# plt.figure()
+# plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
+# plt.plot(x1, boundary, "k-")
+# plt.show()
