@@ -17,18 +17,17 @@ class Logistic_Reg():
         self.z = self.weights.T @ x + self.bias
         return Sigmoid(self.z)
     
-    def Backward(self, x, Pred, label, learning_rate, Reg_Weight):
+    def Backward(self, x, Pred, label, Reg_Weight):
         Pred = Pred.reshape(-1)
         label = label.reshape(-1)
 
         n = len(Pred)
         err = (Pred - label)[:,None]
-        dBias = np.sum(err / n)
-
-        dWeights = (x.T @ err) / n + 2 * Reg_Weight * self.weights
+        self.dBias = np.sum(err / n)
+        self.dWeights = (x.T @ err) / n + 2 * Reg_Weight * self.weights
         
-        self.Update(dWeights, dBias, learning_rate)
+        
 
-    def Update(self, dWeights, dBias, learning_rate):
-        self.weights = self.weights - learning_rate*dWeights
-        self.bias = self.bias - learning_rate*dBias
+    def Update(self, learning_rate):
+        self.weights = self.weights - learning_rate*self.dWeights
+        self.bias = self.bias - learning_rate*self.dBias

@@ -33,28 +33,27 @@ class Nerual_Net():
 
         return Sigmoid(self.steps[-1])
 
-    def Backward(self, X, Preds, Labels, lr, Reg_Weight):    
-        dBiases, dWeights = [], []
+    def Backward(self, X, Preds, Labels, Reg_Weight):    
+        self.dBiases, self.dWeights = [], []
         delta = ((Preds - Labels) / len(Preds)).T
         
         for layer in range(len(self.weights) - 1, -1, -1):
             a = X if layer == 0 else ReLU(self.steps[layer - 1]) 
 
-            dBiases.append(delta.sum(axis=1)[:,None])
+            self.dBiases.append(delta.sum(axis=1)[:,None])
             
-            dWeights.append((delta @ a) + (2 * Reg_Weight * self.weights[layer]))   
+            self.dWeights.append((delta @ a) + (2 * Reg_Weight * self.weights[layer]))   
 
             if layer > 0:
                 # print(self.weights[layer].shape, delta.shape, dReLU(self.steps[layer - 1]).shape)
                 delta = (self.weights[layer].T @ delta) * dReLU(self.steps[layer - 1]).T
-        
-        self.Update(dWeights[::-1], dBiases[::-1], lr)
+        self.dBiases = self.dBiases[::-1]
+        self.dWeights = self.dWeights[::-1]
     
-    
-    def Update(self, dWeights, dBiases, learning_rate = 1e-3):
+    def Update(self, learning_rate = 1e-3):
         for i in range(len(self.weights)):
-            self.weights[i] = self.weights[i] - learning_rate*dWeights[i]
-            self.biases[i] = self.biases[i] - learning_rate*dBiases[i]
+            self.weights[i] = self.weights[i] - learning_rate*self.dWeights[i]
+            self.biases[i] = self.biases[i] - learning_rate*self.dBiases[i]
         
 
 
