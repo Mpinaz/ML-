@@ -5,6 +5,21 @@ from Nerual_Net import Nerual_Net
 from Logistic import Logistic_Reg
 from sklearn import svm
 
+# Functions for plots
+def Plot_of_datasets():
+    fig, ax = plt.subplots(1, 3, figsize=(12, 4))
+    for i, Dataset in enumerate(["Linear", "Xor", "Circles"]):
+        X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset(Dataset)
+        x = np.vstack((X_train, X_val, X_test))
+        y = np.hstack((Y_train, Y_val, Y_test))
+        ax[i].scatter(x[:,0],x[:,1], c=y, s=10, cmap = "coolwarm")
+
+        ax[i].set_title(Dataset)
+        ax[i].set_aspect("equal")
+
+    plt.tight_layout()
+    plt.show()
+
 def Make_Plots(metrics):   
     # Loss
     plt.figure()
@@ -46,32 +61,89 @@ def Make_Plots(metrics):
 
     plt.show()
 
-def Plot_of_test(model, X_test, Y_test, Type_of_Dataset = ""):
+def Plot_of_test(ax, model, X_test, Y_test, Type_of_Dataset, Type_of_Model):
+
+    gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
+                         np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
+
     if X_test.shape[1] == 2:
-        gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
-                            np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
-        grid = np.c_[gx.ravel(), gy.ravel()].T
-    else:
-        gx, gy = np.meshgrid(np.linspace(X_test[:,0].min()-1, X_test[:,0].max()+1, 150),
-                            np.linspace(X_test[:,1].min()-1, X_test[:,1].max()+1, 150))
+        grid = np.c_[gx.ravel(), gy.ravel()]
+    
+    else:        
         match Type_of_Dataset.lower():
+            
             case "circles":
                 gz = np.array(gx**2 + gy**2)
+            
             case "xor":
                 gz = np.array(gx * gy)
+            
             case _: raise ValueError("Tipo di Dataset non riconosciuto")
+        grid = np.c_[gx.ravel(), gy.ravel(), gz.ravel()]
 
-        grid = np.c_[gx.ravel(), gy.ravel(), gz.ravel()].T
+    D = None
+    if Type_of_Model == "SVM":
+        P = model.predict(grid)
+        D = model.decision_function(grid).reshape(gx.shape)
+    
+    else:
+        P = model.forward(grid.T)
 
-    P = model.forward(grid).reshape(gx.shape)
-    plt.figure()
-    plt.contourf(gx, gy, P, levels=[0, 0.5, 1], cmap="coolwarm", alpha=0.7)
-    plt.contour(gx, gy, P, levels=[0.5], colors="k")
-    plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
+    P = P.reshape(gx.shape)
+    
+    ax.set_title(Type_of_Model)
+    ax.contourf(gx, gy, P, levels=[0, 0.5, 1], cmap="coolwarm", alpha=0.7)
+    ax.contour(gx, gy, D if model == "SVM" else P, levels=[0.5], colors="k")
+    ax.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
+    
     pad = 0.2
-    plt.xlim(X_test[:,0].min() - pad, X_test[:,0].max() + pad)
-    plt.ylim(X_test[:,1].min() - pad, X_test[:,1].max() + pad)
-    plt.show()
+    ax.set_xlim(X_test[:,0].min() - pad, X_test[:,0].max() + pad)
+    ax.set_ylim(X_test[:,1].min() - pad, X_test[:,1].max() + pad)
+
+  
+# Functions for Best Parameters
+def Hyperparameters_NN(Hidden_Layers, Lambdas, Seeds):
+    Saves_per_Seed = {}
+    for s in Seeds:
+        Saves_NN = []
+        for h in Hidden_Layers:
+            for l in Lambdas:
+                model = Nerual_Net([X_train[0].size, h, 1], s)
+                metrics = Training(model, Epochs, X_train, Y_train, X_val, Y_val, l, lr)
+                _, Err = Evaluation(model, X_val, Y_val)
+                Saves_NN.append([model, metrics, Err, h ,l])
+        [model_NN, metrics, Err, h, l] = sorted(Saves_NN, key=lambda x: (-x[2], x[-2], x[-1]), reverse=True)[0]
+        Saves_per_Seed[s] = [model_NN, metrics, Err, h, l]
+
+    return Saves_per_Seed
+
+def Hyperparameters_LR(Lambdas):
+    Saves_LR = []
+    for l in Lambdas:
+        model = Logistic_Reg(X_train[0].size)
+        metrics = Training(model, Epochs, X_train, Y_train, X_val, Y_val, l, lr)
+        _, Err = Evaluation(model, X_val, Y_val)
+        Saves_LR.append((model, metrics, Err, l))
+    model, metrics, Err, lam = sorted(Saves_LR, key = lambda x: (-x[-2], x[-1]))[0]
+    
+    return model, metrics, Err, lam
+
+
+# Metrics
+def Confusion_Matrix(Pred, label):
+    pred_pos = Pred.reshape(-1) >= 0.5
+    y_pos = label.reshape(-1) == 1
+    
+    CM = [[np.sum( pred_pos &  y_pos),
+           np.sum( pred_pos & ~y_pos)],
+          [np.sum(~pred_pos &  y_pos),
+           np.sum(~pred_pos & ~y_pos)]]
+    return CM
+
+def Loss(pred, label):
+    pred = pred.reshape(-1)
+    label = label.reshape(-1)
+    return ((-1/len(pred)) * np.sum(label * np.log(pred + 1e-8) + (1 - label) * np.log(1 - pred + 1e-8)))
 
 def Calculate_Accuracy(CM):
     return (CM[0][0] + CM[1][1]) / (CM[0][0] + CM[0][1] + CM[1][0] + CM[1][1])
@@ -88,6 +160,20 @@ def Calculate_Recall(CM):
 
     return (True_Rec + False_Rec) / 2
 
+def Evaluation(model, X, Y):
+    
+    Pred = model.forward(X.T)
+    Err = np.mean((Pred.reshape(-1)  >= 0.5) != Y)   
+
+    BCE = Loss(Pred, Y)
+    CM = Confusion_Matrix(Pred, Y)
+    Precision = Calculate_Precision(CM)
+    Recall = Calculate_Recall(CM)
+    Accuracy = Calculate_Accuracy(CM)
+
+    return f"Accuracy: {Accuracy:.2f}\nPrecision: {Precision:.2f}\nRecall: {Recall:.2f}\nLoss: {BCE:.2e}", Err
+
+# Handling Datasets
 def Select_Dataset(Choice):
     path = "data/"
     match Choice.lower():
@@ -108,36 +194,25 @@ def Select_Dataset(Choice):
         X_test = data["X_test"]
         Y_test = data["y_test"]
     
-    if (set(Y_train) == set(Y_val) == set(Y_test)):
-        print(f"I set di Label sono valori {set(Y_test)}")
-    else: raise ValueError("Le label non sono Uguali per tutti gli insiemi di labels")
+    # if (set(Y_train) == set(Y_val) == set(Y_test)):
+    #     print(f"I set di Label sono valori {set(Y_test)}")
+    # else: raise ValueError("Le label non sono Uguali per tutti gli insiemi di labels")
 
-    if not (np.isnan(X_train).any() or np.isnan(X_val).any() or np.isnan(X_test).any()):
-        print("Non ci sono valori nulli negli input")
-    else: raise ValueError("Alcuni set di Input hanno valori Nulli")
+    # if not (np.isnan(X_train).any() or np.isnan(X_val).any() or np.isnan(X_test).any()):
+    #     print("Non ci sono valori nulli negli input")
+    # else: raise ValueError("Alcuni set di Input hanno valori Nulli")
     
     return X_train, Y_train, X_val, Y_val, X_test, Y_test
 
-def Preprocessing(Data, s):
+def Preprocessing(Data):
     mu = np.mean(Data)
+    s = np.std(Data)
+
     Data = (Data - mu) / s
-    print(f"Media e Deviazione Standard del dataset di Training dopo Normalizzazione: \n{np.mean(Data):.2e}\n{np.std(Data)}")
-    return Data
-
-def Confusion_Matrix(Pred, label):
-    pred_pos = Pred.reshape(-1) >= 0.5
-    y_pos = label.reshape(-1) == 1
     
-    CM = [[np.sum( pred_pos &  y_pos),
-           np.sum( pred_pos & ~y_pos)],
-          [np.sum(~pred_pos &  y_pos),
-           np.sum(~pred_pos & ~y_pos)]]
-    return CM
-
-def Loss(pred, label):
-    pred = pred.reshape(-1)
-    label = label.reshape(-1)
-    return ((-1/len(pred)) * (label * np.log(pred + 1e-8) + (1 - label) * np.log(1 - pred + 1e-8)))[0]
+    # print(f"Media e Deviazione Standard del dataset di Training dopo Normalizzazione: \n{np.mean(Data):.2e}\n{np.std(Data)}")
+    
+    return Data
 
 def Scaling(Data, Type_of_Data):
     tmp = np.array([])
@@ -150,6 +225,7 @@ def Scaling(Data, Type_of_Data):
 
     return np.hstack((Data, tmp))
 
+# Training and Evaluation of models
 def Training(model, Epochs, X_train, Y_train, X_Val, Y_Val, Reg_Weight, lr):
     
     Metrics = {
@@ -171,6 +247,7 @@ def Training(model, Epochs, X_train, Y_train, X_Val, Y_Val, Reg_Weight, lr):
         Train_Loss = Loss(Train_Pred, Y_train)
         CM_Train = Confusion_Matrix(Train_Pred, Y_train)
         Train_Accuracy = Calculate_Accuracy(CM_Train)
+        model.Backward(X_train, Train_Pred, Y_train[:, None], Reg_Weight)
 
         # Validation
         Val_Pred = model.forward(X_Val.T)
@@ -179,12 +256,12 @@ def Training(model, Epochs, X_train, Y_train, X_Val, Y_Val, Reg_Weight, lr):
         CM_Val = Confusion_Matrix(Val_Pred, Y_Val)
         Val_Accuracy = Calculate_Accuracy(CM_Val)
         
-        model.Backward(X_train, Train_Pred, Y_train[:, None], lr, Reg_Weight)
-        
         Regularization = 0
         for W in model.weights:
             W_Sq = np.sum(W**2)
             Regularization += Reg_Weight * W_Sq
+
+        model.Update(lr)
         
         if not ((epoch + 1) % (10)):
             Metrics["Precision Train"].append(Calculate_Precision(CM_Train))
@@ -203,134 +280,63 @@ def Training(model, Epochs, X_train, Y_train, X_Val, Y_Val, Reg_Weight, lr):
         #     print(f"Risultati Epoca {epoch + 1}:\nBCE Train: {Train_Loss:.2e} |Acc Train: {Train_Accuracy:.2f}\nBCE Val: {Val_Loss:.2e} |Acc Val: {Val_Accuracy:.2f}\n")
     return Metrics
 
-def Evaluation(model, X, Y):
-    Pred = model.forward(X.T)
-    CM = Confusion_Matrix(Pred, Y)
-    BCE = Loss(Pred, Y)
-    Precision = Calculate_Precision(CM)
-    Recall = Calculate_Recall(CM)
-    Accuracy = Calculate_Accuracy(CM)
-
-    return f"Accuracy: {Accuracy:.2f}\nPrecision: {Precision:.2f}\nRecall: {Recall:.2f}\nLoss: {BCE:.2e}", Accuracy
-
-
-Type_of_Dataset = "Circles" # Circles, Xor, Linear
-X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset(Type_of_Dataset) 
-
-std = np.std(X_train)
-X_train = Preprocessing(X_train, std)
-
 Epochs = 1000
+Datasets = ["Linear", "Circles", "Xor", "New Circles", "New Xor"]
+Type_of_Model = ["Neural Net", "Logistic Reg", "SVM"]
+fig, ax = plt.subplots(len(Type_of_Model), len(Datasets), figsize = (3*len(Type_of_Model), 3*len(Datasets)))
 
-# Neural Net
-# Hidden_Layers = [2,16]
-# Reg_Weight = [0, 1e-3]
-# lr = 0.1
-# Seeds = [0,1,2]
-# Saves_NN, Hyperpar_NN= [], []
-# i = 0
+for i, Type_of_Dataset in enumerate(Datasets):
+    Adding_Feature = False
+    
+    if Type_of_Dataset in ["New Circles", "New Xor"]:
+        Type_of_Dataset = Type_of_Dataset.split(" ")[-1]
+        Adding_Feature = True
+    
+    X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset(Type_of_Dataset) 
+    
+    X_train = Preprocessing(X_train)
+    X_val = Preprocessing(X_val)
+    X_test = Preprocessing(X_test)
 
-# for h in Hidden_Layers:
-#     for l in Reg_Weight:
-#         for s in Seeds:
-#             model = Nerual_Net([X_train[0].size, h, 1], s)
-#             metrics = Training(model, Epochs, X_train, Y_train, X_val, Y_val, l, lr)
-#             _, Acc = Evaluation(model, X_test, Y_test)
-#             Saves_NN.append([model, metrics, Acc, i])
-#             Hyperpar_NN.append((h,l,s))
-#             i += 1
-
-# model_NN, metrics, Acc, idx = sorted(Saves_NN, key=lambda x: x[-1], reverse=True)[0]
-# Results, _ = Evaluation(model_NN, X_test, Y_test)
-# Final_NN_HP = Hyperpar_NN[idx]
-# h,l,s = Final_NN_HP
-# print(f"Hidden Layers: {h}\nLambda: {l}\nSeed: {s}\n",Results)
-# Make_Plots(metrics)
-# Plot_of_test(model_NN, X_test, Y_test)
+    if Adding_Feature:
+        X_train = Scaling(X_train, Type_of_Dataset)
+        X_val = Scaling(X_val, Type_of_Dataset)
+        X_test = Scaling(X_test, Type_of_Dataset)
 
 
+    # Neural Net
+    Hidden_Layers = [2,16]
+    Reg_Weight = [0, 1e-3]
+    lr = 0.1
+    Seeds = [0,1,2]
+    Best_NN = Hyperparameters_NN(Hidden_Layers, Reg_Weight, Seeds) # Dict [model_NN, metrics, Err, h, l]
 
-# Logistic Regression
-Reg_Weight = [0, 1e-2, 1e-3]
-lr = 0.05
-Saves_LR = []
-for i, l in enumerate(Reg_Weight):
-    model = Logistic_Reg(X_train[0].size)
-    metrics = Training(model, Epochs, X_train, Y_train, X_val, Y_val, l, lr)
-    _, Acc = Evaluation(model, X_test, Y_test)
-    Saves_LR.append((model, metrics, Acc, i))
-
-
-model_LR, metrics, Acc, idx = sorted(Saves_LR, key=lambda x: x[-1], reverse=True)[0]
-Results, _ = Evaluation(model_LR, X_test, Y_test)
-Best_C = Reg_Weight[idx]
-print(f"Regularization Weight: {Best_C}\n",Results)
-# Make_Plots(metrics)
-Plot_of_test(model_LR, X_test, Y_test)
+    Err_NN = 0
+    for NN_per_seed in list(Best_NN.values()):
+        Err_NN += NN_per_seed[-3]
+    Err_NN /= 3
 
 
+    # Logistic Regression
+    Reg_Weight = [0, 1e-2, 1e-3]
+    lr = 0.05
+    Model_LR, metrics, Err_LR, lam_LR = Hyperparameters_LR(Reg_Weight)
 
 
-# Support Vector Machine
-# C_values = [0.1, 1, 10]
-# SVM_Saves = []
-# for i, c in enumerate(C_values):
-#     model = svm.SVC(kernel="linear", C = c)
-#     model.fit(X_train, Y_train)
-#     SVM_Saves.append((model, model.score(X_test, Y_test), i))
+    # Support Vector Machine
+    C_values = [0.1, 1, 10]
+    SVM_Saves = []
+    for c in C_values:
+        model = svm.SVC(kernel="linear", C = c)
+        model.fit(X_train, Y_train)
+        SVM_Saves.append((model, model.score(X_val, Y_val), c))
 
-# model_SVM, Acc, idx = sorted(SVM_Saves, key=lambda x: x[1], reverse=True)[0]
-# Best_C_svm = C_values[idx]
-# w = model_SVM.coef_[0]
-# b = model_SVM.intercept_[0]
-
-# x_min, x_max = X_test[:, 0].min() - 1, X_test[:, 0].max() + 1
-# y_min, y_max = X_test[:, 1].min() - 1, X_test[:, 1].max() + 1
-# x1 = np.linspace(x_min, x_max, 200)
-
-# boundary  = (-b - w[0] * x1) / w[1]
-
-# plt.figure()
-# plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
-# plt.plot(x1, boundary, "k-")
-# plt.show()
-
-X_train, Y_train, X_val, Y_val, X_test, Y_test = Select_Dataset(Type_of_Dataset)
-
-X_train = Scaling(X_train, Type_of_Dataset)
-std = np.std(X_train)
-X_train = Preprocessing(X_train, std)
-
-X_val = Scaling(X_val, Type_of_Dataset)
-
-X_test = Scaling(X_test, Type_of_Dataset)
+    Model_SVM, Err_SVM, C_SVM = sorted(SVM_Saves, key = lambda x: (-x[-2], x[-1]))[0]
 
 
-# h,l,s = Final_NN_HP
-# model_NN = Nerual_Net([X_train[0].size, h, 1], s)
-# metrics = Training(model_NN, Epochs, X_train, Y_train, X_val, Y_val, l, lr)
-# Plot_of_test(model_NN, X_test, Y_test)
+    print(f"Dataset {Type_of_Dataset}:\nErrore NN: {Err_NN:.2f}\nErrore LR: {Err_LR:.2f}\nErrore SVM: {(1 - Err_SVM):.2f}\n\n")
+    
+    for j, m in enumerate([Best_NN[0][0], Model_LR, Model_SVM]):        
+        Plot_of_test(ax[j][i], m, X_test, Y_test, Type_of_Dataset, Type_of_Model[j])
 
-l = Best_C
-for l in Reg_Weight:
-    model_LR = Logistic_Reg(X_train[0].size)
-    metrics = Training(model_LR, Epochs, X_train, Y_train, X_val, Y_val, l, lr = 0.1)
-    # Make_Plots(metrics)
-    Plot_of_test(model_LR, X_test, Y_test, Type_of_Dataset)
-
-# model_SVC = svm.SVC(kernel="linear", C = Best_C_svm)
-# model_SVC.fit(X_train, Y_train)
-
-# w = model_SVC.coef_[0]
-# b = model_SVC.intercept_[0]
-
-# x_min, x_max = X_test[:, 0].min() - 1, X_test[:, 0].max() + 1
-# y_min, y_max = X_test[:, 1].min() - 1, X_test[:, 1].max() + 1
-# x1 = np.linspace(x_min, x_max, 200)
-
-# boundary  = (-b - w[0] * x1) / w[1]
-
-# plt.figure()
-# plt.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
-# plt.plot(x1, boundary, "k-")
-# plt.show()
+plt.show()
