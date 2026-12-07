@@ -91,7 +91,6 @@ def Plot_of_test(ax, model, X_test, Y_test, Type_of_Dataset, Type_of_Model):
 
     P = P.reshape(gx.shape)
     
-    ax.set_title(Type_of_Model)
     ax.contourf(gx, gy, P, levels=[0, 0.5, 1], cmap="coolwarm", alpha=0.7)
     ax.contour(gx, gy, D if model == "SVM" else P, levels=[0.5], colors="k")
     ax.scatter(X_test[:,0], X_test[:,1], c=Y_test, cmap="coolwarm", edgecolor="k")
@@ -335,8 +334,11 @@ for i, Type_of_Dataset in enumerate(Datasets):
 
 
     print(f"Dataset {Type_of_Dataset}:\nErrore NN: {Err_NN:.2f}\nErrore LR: {Err_LR:.2f}\nErrore SVM: {(1 - Err_SVM):.2f}\n\n")
+
     
+    ax[0][i].set_title(Type_of_Dataset)
     for j, m in enumerate([Best_NN[0][0], Model_LR, Model_SVM]):        
+        ax[j][0].set_ylabel(Type_of_Model[j], fontsize=12)
         Plot_of_test(ax[j][i], m, X_test, Y_test, Type_of_Dataset, Type_of_Model[j])
 
 plt.show()
