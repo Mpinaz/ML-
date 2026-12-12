@@ -21,7 +21,7 @@ class Nerual_Net():
         for i in range(1, self.D):
             # QUA1
 
-            self.weights.append(rng.standard_normal((layers[i], layers[i-1])) * (max_value[-i] / layers[i-1]))
+            self.weights.append(rng.standard_normal((layers[i], layers[i-1])) * np.sqrt(max_value[-i] / layers[i-1]))
             self.biases.append(np.zeros((layers[i], 1)))
         
     
