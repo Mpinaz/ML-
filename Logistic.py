@@ -22,7 +22,10 @@ class Logistic_Reg():
         self.dWeights = (x.T @ err) / n + 2 * Reg_Weight * self.weights
         
         
-
     def Update(self, learning_rate):
+        
+        assert (self.weights.shape == self.dWeights.shape)
+        assert np.shape(self.bias) == np.shape(self.dBias)
+        
         self.weights = self.weights - learning_rate*self.dWeights
         self.bias = self.bias - learning_rate*self.dBias

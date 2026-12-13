@@ -16,19 +16,19 @@ class Nerual_Net():
         self.D = len(layers)
         
         self.weights = []
-        self.biases = []
+        self.bias = []
         max_value = [2,1]
         for i in range(1, self.D):
             # QUA1
 
             self.weights.append(rng.standard_normal((layers[i], layers[i-1])) * np.sqrt(max_value[-i] / layers[i-1]))
-            self.biases.append(np.zeros((layers[i], 1)))
+            self.bias.append(np.zeros((layers[i], 1)))
         
     
     def forward(self, X):
         self.steps = []
         for layer in range(len(self.weights)):
-            self.steps.append(((self.weights[layer] @ X) + self.biases[layer]).T)
+            self.steps.append(((self.weights[layer] @ X) + self.bias[layer]).T)
             X = ReLU(self.steps[-1]).T
 
         return Sigmoid(self.steps[-1])
@@ -43,17 +43,19 @@ class Nerual_Net():
             self.dBiases.append(delta.sum(axis=1)[:,None])
             
             self.dWeights.append((delta @ a) + (2 * Reg_Weight * self.weights[layer]))   
-
             if layer > 0:
-                # print(self.weights[layer].shape, delta.shape, dReLU(self.steps[layer - 1]).shape)
                 delta = (self.weights[layer].T @ delta) * dReLU(self.steps[layer - 1]).T
         self.dBiases = self.dBiases[::-1]
         self.dWeights = self.dWeights[::-1]
     
     def Update(self, learning_rate = 1e-3):
         for i in range(len(self.weights)):
+
+            assert (self.weights[i].shape == self.dWeights[i].shape)
+            assert (self.bias[i].shape == self.dBiases[i].shape)
+            
             self.weights[i] = self.weights[i] - learning_rate*self.dWeights[i]
-            self.biases[i] = self.biases[i] - learning_rate*self.dBiases[i]
+            self.bias[i] = self.bias[i] - learning_rate*self.dBiases[i]
         
 
 
